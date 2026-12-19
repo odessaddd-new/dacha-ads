@@ -1,9 +1,10 @@
 <!doctype html>
 <!--
   Оголошення на дачі — «продам, куплю, віддам» від садівників для садівників (мініаплікація Telegram, GitHub Pages).
-  ВЕРСІЯ СТОРІНКИ: 1.1.0 (19.12.2026) — показується внизу сторінки («Версія сторінки …»).
+  ВЕРСІЯ СТОРІНКИ: 1.2.0 (19.12.2026) — показується внизу сторінки («Версія сторінки …»).
   Змінюючи файл, піднімайте версію в ТРЬОХ місцях: цей рядок, текст внизу сторінки (id="ver") і const PAGE_VERSION.
-  Історія: 1.1.0 — фото можна зберігати на Google Диску (без власного сервера).
+  Історія: 1.2.0 — кнопка «Поторгуватися», ручне перемикання теми, виправлено дату в картці.
+  1.1.0 — фото можна зберігати на Google Диску (без власного сервера).
   1.0.0 — перша версія: список з фільтром (продам / куплю / віддам), фото (до 4, стискаються на телефоні й вантажаться на VPS), додавання й правка, «Продано», видалення,
   «Написати» (контакт надсилає бот, публічно контактів немає), перевірка чужих оголошень власником.
   Дані зберігає сервіс Apps Script (аркуш ads), фото лежать на VPS. Телефони й Telegram-імена на сторінці НЕ показуються.
@@ -38,6 +39,8 @@
   h1 { font-size:1.45rem; line-height:1.2; margin:0; letter-spacing:-.01em; text-wrap:balance; }
   .lead { margin:2px 0 0; color:var(--muted); font-size:.95rem; }
   button { font:inherit; cursor:pointer; }
+  #theme { position:fixed; top:max(12px, env(safe-area-inset-top,0px)); right:max(14px, env(safe-area-inset-right,0px)); z-index:6; border:1px solid var(--line); background:var(--surface); color:var(--fg); width:38px; height:38px; border-radius:50%; font-size:18px; line-height:1; padding:0; }
+  #root > div:first-child { padding-right:46px; }
   .banner { background:var(--chip); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:.92rem; }
   .banner a { color:var(--accent); font-weight:600; }
   .chips { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
@@ -94,13 +97,14 @@
 <body>
 <div id="splash"><img src="ads.png" alt="Оголошення на дачі" id="splashImg"></div>
 <div id="app"><main id="root"></main></div>
+<button id="theme" type="button" aria-label="Змінити тему"></button>
 <div id="toast"></div>
 <script>
 "use strict";
 var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
 var TG_LINK = "https://t.me/weafher_daha_bot/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
 var BOT_LINK = "https://t.me/weafher_daha_bot";
-var PAGE_VERSION = "1.1.0 (19.12.2026)";
+var PAGE_VERSION = "1.2.0 (19.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
@@ -169,7 +173,7 @@ function cardHtml(a, d, pending) {
     if (d.owner) h += '<button class="btn" data-mod="approve" data-id="' + esc(a.id) + '">Схвалити</button><button class="btn bad" data-mod="reject" data-id="' + esc(a.id) + '">Відхилити</button>';
     if (a.mine || d.owner) h += '<button class="btn sec" data-edit="' + esc(a.id) + '">Редагувати</button><button class="btn bad" data-del="' + esc(a.id) + '">Видалити</button>';
   } else {
-    if (!a.mine && a.status === "open") h += inTg ? '<button class="btn" data-contact="' + esc(a.id) + '">Написати</button>' : '<a class="btn" href="' + esc(TG_LINK) + '">Написати в Telegram</a>';
+    if (!a.mine && a.status === "open") h += inTg ? '<button class="btn" data-contact="' + esc(a.id) + '">Написати</button>' + (a.kind === "sell" && a.price ? '<button class="btn sec" data-offer="' + esc(a.id) + '">Поторгуватися</button>' : "") : '<a class="btn" href="' + esc(TG_LINK) + '">Написати в Telegram</a>';
     if (a.mine || d.owner) {
       h += '<button class="btn sec" data-sold="' + esc(a.id) + '">' + (a.status === "sold" ? "Повернути" : "Продано") + "</button>";
       h += '<button class="btn sec" data-edit="' + esc(a.id) + '">Редагувати</button><button class="btn bad" data-del="' + esc(a.id) + '">Видалити</button>';
@@ -197,7 +201,7 @@ function render() {
     list.forEach(function (a) { h += cardHtml(a, d, false); });
     h += '<p class="note">Оголошення розміщують самі садівники. Домовленості й розрахунки — між вами та продавцем. Контакти не публікуються: кнопка «Написати» надсилає їх вам у Telegram.</p>';
   }
-  h += '<p class="note ver" id="ver">Версія сторінки 1.1.0 (19.12.2026)</p>';
+  h += '<p class="note ver" id="ver">Версія сторінки 1.2.0 (19.12.2026)</p>';
   if (d && d.can_add && inTg) h += '<button class="btn fab" id="add">+ Додати</button>';
   root.innerHTML = h;
 }
@@ -226,17 +230,40 @@ function act(body, okText) {
   });
 }
 
-function contact(id) {
+function contact(id, offer, done) {
   if (S.busy) return;
   S.busy = true;
-  api({ action: "ad_contact", id: id }).then(function (r) {
+  var body = { action: "ad_contact", id: id };
+  if (offer) body.offer = offer;
+  api(body).then(function (r) {
     S.busy = false;
     if (!r.ok) { toast(errText(r.error)); return; }
-    if (r.sent) { toast("Контакт продавця надіслано вам у Telegram."); return; }
+    if (done) done();
+    if (r.sent) { toast(offer ? "Пропозицію надіслано продавцю. Його контакт — у вашому чаті з ботом." : "Контакт продавця надіслано вам у Telegram."); return; }
     if (r.username && tg && tg.openTelegramLink) { toast("Відкриваю чат із продавцем."); tg.openTelegramLink("https://t.me/" + encodeURIComponent(r.username)); return; }
     toast("Бот не може вам написати. Відкрийте бота, натисніть Start і спробуйте ще раз.");
     if (tg && tg.openTelegramLink) tg.openTelegramLink(BOT_LINK);
   });
+}
+
+function openOffer(a) {
+  var el = document.createElement("div");
+  el.className = "sheet";
+  document.body.appendChild(el);
+  function close() { if (el.parentNode) el.parentNode.removeChild(el); }
+  el.innerHTML = '<div><h1>Поторгуватися</h1><p class="lead">«' + esc(a.title) + '» · ' + esc(a.price) + '</p>' +
+    '<label>Ваша ціна<input id="oPrice" inputmode="numeric" maxlength="9" placeholder="Напр.: 200"></label><div class="err" id="oErr"></div>' +
+    '<div class="act"><button class="btn" id="oSend">Надіслати пропозицію</button><button class="btn sec" id="oCancel">Скасувати</button></div>' +
+    '<p class="note">Продавець отримає вашу ціну та ваш контакт від бота, а ви — контакт продавця. Далі домовляйтесь у Telegram.</p></div>';
+  el.onclick = function (e) {
+    var t = e.target;
+    if (t === el || t.id === "oCancel") { close(); return; }
+    if (t.id === "oSend") {
+      var v = String($("oPrice").value || "").replace(/\s+/g, "");
+      if (!/^\d{1,9}$/.test(v) || Number(v) < 1) { $("oErr").textContent = "Введіть ціну цифрами."; return; }
+      contact(a.id, v, close);
+    }
+  };
 }
 
 /* ---- фото: стиснення на телефоні і завантаження на сервер ---- */
@@ -367,7 +394,7 @@ function openForm(ad) {
 
 /* ---- події ---- */
 root.addEventListener("click", function (e) {
-  var t = e.target, el = t.closest ? t.closest("[data-kind],[data-view],[data-contact],[data-sold],[data-edit],[data-del],[data-mod],[data-more],#add,#retry") : null;
+  var t = e.target, el = t.closest ? t.closest("[data-kind],[data-view],[data-contact],[data-offer],[data-sold],[data-edit],[data-del],[data-mod],[data-more],#add,#retry") : null;
   if (!el) return;
   var all = S.data ? S.data.ads.concat(S.data.pending) : [];
   function byId(id) { return all.filter(function (x) { return x.id === id; })[0]; }
@@ -376,12 +403,35 @@ root.addEventListener("click", function (e) {
   if (el.hasAttribute("data-kind")) { S.kind = el.getAttribute("data-kind"); render(); return; }
   if (el.hasAttribute("data-view")) { openViewer(el.getAttribute("data-view")); return; }
   if (el.hasAttribute("data-contact")) { contact(el.getAttribute("data-contact")); return; }
+  if (el.hasAttribute("data-offer")) { var oa = byId(el.getAttribute("data-offer")); if (oa) openOffer(oa); return; }
   if (el.hasAttribute("data-sold")) { act({ action: "ad_sold", id: el.getAttribute("data-sold") }); return; }
   if (el.hasAttribute("data-edit")) { var a = byId(el.getAttribute("data-edit")); if (a) openForm(a); return; }
   if (el.hasAttribute("data-del")) { var id = el.getAttribute("data-del"); confirmAsk("Видалити оголошення?", function () { act({ action: "ad_del", id: id }, "Видалено."); }); return; }
   if (el.hasAttribute("data-mod")) { act({ action: "ad_moderate", id: el.getAttribute("data-id"), decision: el.getAttribute("data-mod") }, el.getAttribute("data-mod") === "approve" ? "Опубліковано." : "Відхилено."); return; }
   if (el.hasAttribute("data-more")) { el.classList.toggle("open"); }
 });
+
+/* ---- ручне перемикання теми (☀️/🌙): без вибору — тема Telegram, вибір запам'ятовується на цьому пристрої ---- */
+(function () {
+  var btn = document.getElementById("theme");
+  if (!btn) return;
+  var rootEl = document.documentElement;
+  var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function systemDark() { if (tg && tg.colorScheme) return tg.colorScheme === "dark"; return !!(mq && mq.matches); }
+  function current() { return rootEl.getAttribute("data-theme") || (systemDark() ? "dark" : "light"); }
+  function paint() { btn.textContent = current() === "dark" ? "☀️" : "🌙"; btn.title = current() === "dark" ? "Світла тема" : "Темна тема"; }
+  var saved = null;
+  try { saved = localStorage.getItem("ads_theme"); } catch (e) { /* сховище недоступне */ }
+  if (saved === "dark" || saved === "light") rootEl.setAttribute("data-theme", saved);
+  paint();
+  btn.addEventListener("click", function () {
+    var next = current() === "dark" ? "light" : "dark";
+    rootEl.setAttribute("data-theme", next);
+    try { localStorage.setItem("ads_theme", next); } catch (e) { /* не страшно */ }
+    paint();
+  });
+  if (tg && tg.onEvent) tg.onEvent("themeChanged", paint);
+})();
 
 render();
 load();
