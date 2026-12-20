@@ -1,9 +1,13 @@
 <!doctype html>
 <!--
   Оголошення на дачі — «продам, куплю, віддам» від садівників для садівників (мініаплікація Telegram, GitHub Pages).
-  ВЕРСІЯ СТОРІНКИ: 1.2.0 (19.12.2026) — показується внизу сторінки («Версія сторінки …»).
+  ВЕРСІЯ СТОРІНКИ: 1.6.1 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
   Змінюючи файл, піднімайте версію в ТРЬОХ місцях: цей рядок, текст внизу сторінки (id="ver") і const PAGE_VERSION.
-  Історія: 1.2.0 — кнопка «Поторгуватися», ручне перемикання теми, виправлено дату в картці.
+  Історія: 1.6.0 — лічильник переглядів 👁 і обране ♡/♥ (зелене серце, фільтр «Улюблені»).
+  1.5.0 — розділ «Їжа на дачі» із замовленням і доставкою по ділянках (лінія + ділянка).
+  1.4.0 — розділ «Робота» (шукаю майстра / пропоную послуги).
+  1.3.0 — телефон в оголошенні (обов'язковий для нових, галочка «публікувати»), відповіді на торг: прийняти / відмовити / своя ціна.
+  1.2.0 — кнопка «Поторгуватися», ручне перемикання теми, виправлено дату в картці.
   1.1.0 — фото можна зберігати на Google Диску (без власного сервера).
   1.0.0 — перша версія: список з фільтром (продам / куплю / віддам), фото (до 4, стискаються на телефоні й вантажаться на VPS), додавання й правка, «Продано», видалення,
   «Написати» (контакт надсилає бот, публічно контактів немає), перевірка чужих оголошень власником.
@@ -18,13 +22,13 @@
 <style>
   :root {
     --bg:#f1f4ef; --surface:#fff; --fg:#17251c; --muted:#5b6b60; --line:#d3ddd4; --accent:#1f6b4a; --accent-fg:#fff;
-    --warn:#a4380f; --sell:#1f6b4a; --buy:#8a5a00; --free:#5a3fa0; --chip:#e4ece6;
+    --warn:#a4380f; --sell:#1f6b4a; --buy:#8a5a00; --free:#5a3fa0; --work:#0f5f8a; --food:#a24a12; --chip:#e4ece6;
     --font:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg:#101a14; --surface:#18271e; --fg:#e7f0e9; --muted:#9db3a3; --line:#2c4234; --accent:#62c993; --accent-fg:#0a2616; --warn:#ff9d73; --sell:#62c993; --buy:#f0c46a; --free:#b9a3ff; --chip:#223529; }
+    :root:not([data-theme="light"]) { --bg:#101a14; --surface:#18271e; --fg:#e7f0e9; --muted:#9db3a3; --line:#2c4234; --accent:#62c993; --accent-fg:#0a2616; --warn:#ff9d73; --sell:#62c993; --buy:#f0c46a; --free:#b9a3ff; --work:#6cc0ee; --food:#f4a259; --chip:#223529; }
   }
-  :root[data-theme="dark"] { --bg:#101a14; --surface:#18271e; --fg:#e7f0e9; --muted:#9db3a3; --line:#2c4234; --accent:#62c993; --accent-fg:#0a2616; --warn:#ff9d73; --sell:#62c993; --buy:#f0c46a; --free:#b9a3ff; --chip:#223529; }
+  :root[data-theme="dark"] { --bg:#101a14; --surface:#18271e; --fg:#e7f0e9; --muted:#9db3a3; --line:#2c4234; --accent:#62c993; --accent-fg:#0a2616; --warn:#ff9d73; --sell:#62c993; --buy:#f0c46a; --free:#b9a3ff; --work:#6cc0ee; --food:#f4a259; --chip:#223529; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
 <style>
@@ -39,6 +43,8 @@
   h1 { font-size:1.45rem; line-height:1.2; margin:0; letter-spacing:-.01em; text-wrap:balance; }
   .lead { margin:2px 0 0; color:var(--muted); font-size:.95rem; }
   button { font:inherit; cursor:pointer; }
+  #home { position:fixed; top:max(12px, env(safe-area-inset-top,0px)); left:max(14px, env(safe-area-inset-left,0px)); z-index:6; display:none; border:1px solid var(--line); background:var(--surface); color:var(--fg); height:38px; border-radius:19px; font-size:13px; padding:0 14px; }
+  #home.show { display:block; }
   #theme { position:fixed; top:max(12px, env(safe-area-inset-top,0px)); right:max(14px, env(safe-area-inset-right,0px)); z-index:6; border:1px solid var(--line); background:var(--surface); color:var(--fg); width:38px; height:38px; border-radius:50%; font-size:18px; line-height:1; padding:0; }
   #root > div:first-child { padding-right:46px; }
   .banner { background:var(--chip); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:.92rem; }
@@ -56,9 +62,12 @@
   .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:6px; }
   .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
   .title { font-size:1.12rem; font-weight:700; line-height:1.25; overflow-wrap:anywhere; }
+  .rt { display:flex; align-items:center; gap:10px; }
+  .fav { background:none; border:0; padding:0 2px; font-size:1.6rem; line-height:1; color:var(--muted); }
+  .fav.on { color:var(--sell); }
   .price { font-size:1.15rem; font-weight:800; color:var(--accent); white-space:nowrap; }
   .tag { font-size:.78rem; font-weight:700; padding:2px 9px; border-radius:20px; border:1px solid currentColor; white-space:nowrap; }
-  .tag.sell { color:var(--sell); } .tag.buy { color:var(--buy); } .tag.free { color:var(--free); }
+  .tag.sell { color:var(--sell); } .tag.buy { color:var(--buy); } .tag.free { color:var(--free); } .tag.work { color:var(--work); } .tag.food { color:var(--food); }
   .descr { color:var(--fg); font-size:.95rem; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .descr.open { -webkit-line-clamp:unset; display:block; }
   .meta { color:var(--muted); font-size:.88rem; }
@@ -76,12 +85,15 @@
   input, select, textarea { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; width:100%; box-sizing:border-box; }
   textarea { min-height:90px; resize:vertical; }
   .seg { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .seg button:last-child:nth-child(3n+2) { grid-column:span 2; }
   .seg button { background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:10px 6px; font-weight:600; }
   .seg button.on { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
   .thumbs { display:flex; gap:8px; flex-wrap:wrap; }
   .thumb { position:relative; width:76px; height:76px; border-radius:10px; overflow:hidden; border:1px solid var(--line); background:var(--chip); }
   .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
   .thumb button { position:absolute; right:2px; top:2px; width:24px; height:24px; border-radius:50%; border:0; background:rgba(0,0,0,.65); color:#fff; font-size:14px; line-height:24px; padding:0; }
+  label.chk { flex-direction:row; align-items:flex-start; gap:10px; color:var(--fg); font-size:.95rem; }
+  label.chk input { width:22px; height:22px; flex:none; margin-top:1px; }
   .err { color:var(--warn); font-size:.92rem; min-height:1.2em; }
   .okmsg { background:var(--chip); border:1px solid var(--accent); border-radius:10px; padding:10px 12px; font-size:.92rem; }
   .note { color:var(--muted); font-size:.82rem; margin:0; }
@@ -97,6 +109,7 @@
 <body>
 <div id="splash"><img src="ads.png" alt="Оголошення на дачі" id="splashImg"></div>
 <div id="app"><main id="root"></main></div>
+<button id="home" type="button">📲 На головний екран</button>
 <button id="theme" type="button" aria-label="Змінити тему"></button>
 <div id="toast"></div>
 <script>
@@ -104,7 +117,7 @@
 var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
 var TG_LINK = "https://t.me/weafher_daha_bot/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
 var BOT_LINK = "https://t.me/weafher_daha_bot";
-var PAGE_VERSION = "1.2.0 (19.12.2026)";
+var PAGE_VERSION = "1.6.1 (20.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
@@ -118,8 +131,53 @@ var root = $("root");
   im.onerror = close; sp.onclick = close; setTimeout(close, 2000);
 })();
 
-var KINDS = { sell: "Продам", buy: "Куплю", free: "Віддам" };
+var KINDS = { sell: "Продам", buy: "Куплю", free: "Віддам", work: "Робота", food: "Їжа на дачі" };
 var S = { data: null, kind: "all", err: "", busy: false };
+
+/* ---- обране: зберігається в Telegram (CloudStorage, між пристроями), запасний варіант — localStorage ---- */
+var FAV_KEY = "ads_favs", favs = {};
+function favApply(json) { try { var a = JSON.parse(json || "[]"); if (Array.isArray(a)) a.forEach(function (id) { favs[String(id)] = 1; }); } catch (e) { /* пошкоджено — ігноруємо */ } }
+function favSave() {
+  var json = JSON.stringify(Object.keys(favs).slice(-100));
+  try { localStorage.setItem(FAV_KEY, json); } catch (e) { /* сховище недоступне */ }
+  try { if (window.Telegram && Telegram.WebApp && Telegram.WebApp.CloudStorage) Telegram.WebApp.CloudStorage.setItem(FAV_KEY, json); } catch (e) { /* старий Telegram */ }
+}
+function favCount(d) { return d ? d.ads.filter(function (a) { return favs[a.id]; }).length : 0; }
+try { favApply(localStorage.getItem(FAV_KEY)); } catch (e) { /* без локального сховища */ }
+try {
+  if (window.Telegram && Telegram.WebApp && Telegram.WebApp.CloudStorage) Telegram.WebApp.CloudStorage.getItem(FAV_KEY, function (err, v) {
+    if (err || !v) return;
+    favs = {}; favApply(v);
+    try { localStorage.setItem(FAV_KEY, v); } catch (e) { /* не страшно */ }
+    if (S.data) render();
+  });
+} catch (e) { /* старий Telegram */ }
+
+/* ---- перегляди: рахуємо, коли картка щонайменше 1,2 с була на екрані; одна людина — один перегляд ---- */
+var seenSent = {}, seenQ = {}, seenTimer = null, io = null;
+function queueSeen() {
+  if (seenTimer) return;
+  seenTimer = setTimeout(function () {
+    seenTimer = null;
+    var ids = Object.keys(seenQ).slice(0, 30);
+    if (!ids.length) return;
+    api({ action: "ad_seen", ids: ids }).then(function (r) { if (r && r.ok) ids.forEach(function (i) { seenSent[i] = 1; delete seenQ[i]; }); });
+  }, 2500);
+}
+function trackViews() {
+  if (!inTg || !window.IntersectionObserver) return;
+  if (io) io.disconnect();
+  var timers = {};
+  io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      var id = en.target.getAttribute("data-ad");
+      if (!id || seenSent[id]) return;
+      if (en.isIntersecting) { if (!timers[id]) timers[id] = setTimeout(function () { seenQ[id] = 1; queueSeen(); }, 1200); }
+      else if (timers[id]) { clearTimeout(timers[id]); delete timers[id]; }
+    });
+  }, { threshold: 0.4 });
+  root.querySelectorAll(".card[data-ad]").forEach(function (c) { io.observe(c); });
+}
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
 var ERR = {
@@ -129,8 +187,12 @@ var ERR = {
   bad_photos: "Не вдалося прийняти фото. Спробуйте додати їх знову.", no_upload: "Завантаження фото поки не налаштоване.", forbidden: "Це не ваше оголошення.",
   not_found: "Оголошення вже недоступне.", own: "Це ваше оголошення.", net: "Немає зв'язку. Перевірте інтернет.", server: "Сервіс тимчасово недоступний.",
   ticket: "Не вдалося підтвердити завантаження фото. Спробуйте ще раз.", size: "Фото завелике.", type: "Потрібне фото у форматі JPEG.", not_jpeg: "Фото не вдалося прийняти.",
-  drive: "Не вдалося зберегти фото. Спробуйте ще раз.", disk: "На сервері фото закінчилось місце. Повідомте адміністратора.", uid: "Забагато фото за годину. Спробуйте пізніше.", img: "Не вдалося прочитати фото."
+  bad_phone: "Вкажіть номер телефону, напр.: +380671234567.", drive: "Не вдалося зберегти фото. Спробуйте ще раз.", disk: "На сервері фото закінчилось місце. Повідомте адміністратора.", uid: "Забагато фото за годину. Спробуйте пізніше.", img: "Не вдалося прочитати фото."
 };
+var OFFERR = { closed: "Цю пропозицію вже закрито.", turn: "Зараз черга іншої сторони.", rounds: "Досягнуто ліміт зустрічних цін. Домовтесь у Telegram.", expired: "Пропозиція застаріла.", not_found: "Пропозицію не знайдено." };
+function offErr(c) { return OFFERR[c] || errText(c); }
+var ORDERR = { no_delivery: "Продавець не робить доставку.", bad_address: "Вкажіть лінію й номер ділянки.", rate: "Замовлення вже надіслано. Зачекайте хвилину." };
+function orderErr(c) { return ORDERR[c] || errText(c); }
 function errText(c) { return ERR[c] || ERR.server; }
 
 function api(body) {
@@ -147,33 +209,38 @@ function confirmAsk(text, yes) {
 }
 function safeUrl(u) { return /^https:\/\/[^\s"'<>]+$/.test(String(u || "")) ? u : ""; }
 
+var START = (function () { var m = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "").match(/^o_(\w{3,40})$/); return m ? m[1] : ""; })();
+
 /* ---- завантаження списку ---- */
 function load() {
   return api({ action: "ad_list" }).then(function (r) {
     if (!r.ok) { S.err = errText(r.error); S.data = S.data || null; } else { S.err = ""; S.data = r; }
     render();
+    if (START && S.data) { var sid = START; START = ""; openOfferReply(sid); }   // перехід із повідомлення про торг
   });
 }
 
 function cardHtml(a, d, pending) {
   var photos = (a.photos || []).map(safeUrl).filter(Boolean);
-  var h = '<div class="card' + (a.status === "sold" ? " sold" : "") + '">';
+  var h = '<div class="card' + (a.status === "sold" ? " sold" : "") + '" data-ad="' + esc(a.id) + '">';
   if (photos.length) {
     h += '<button class="ph" data-view="' + esc(a.id) + '" aria-label="Фото"><img src="' + esc(photos[0]) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' +
       (photos.length > 1 ? '<span class="more">+' + (photos.length - 1) + "</span>" : "") + (a.status === "sold" ? '<span class="soldtag">Продано</span>' : "") + "</button>";
   } else if (a.status === "sold") {
     h += '<div class="ph" style="aspect-ratio:auto;padding:10px 14px"><span class="soldtag" style="position:static">Продано</span></div>';
   }
-  h += '<div class="body"><div class="row"><span class="tag ' + esc(a.kind) + '">' + esc(KINDS[a.kind] || "") + '</span>' + (a.price ? '<span class="price">' + esc(a.price) + "</span>" : "") + "</div>";
+  h += '<div class="body"><div class="row"><span class="tag ' + esc(a.kind) + '">' + esc(KINDS[a.kind] || "") + '</span><span class="rt">' + (a.price ? '<span class="price">' + esc(a.price) + "</span>" : "") + (pending ? "" : '<button class="fav' + (favs[a.id] ? " on" : "") + '" data-fav="' + esc(a.id) + '" aria-label="В обране">' + (favs[a.id] ? "♥" : "♡") + "</button>") + "</span></div>";
   h += '<div class="title">' + esc(a.title) + "</div>";
   if (a.descr) h += '<div class="descr" data-more="1">' + esc(a.descr) + "</div>";
-  h += '<div class="meta">' + esc(a.name) + " · " + esc(a.date) + (pending ? " · на перевірці" : "") + "</div>";
+  h += '<div class="meta">' + esc(a.name) + " · " + esc(a.date) + (pending ? " · на перевірці" : " · 👁 " + (a.views || 0)) + "</div>";
+  if (a.kind === "food" && a.delivery) h += '<div class="meta">🚚 Є доставка по ділянках</div>';
+  if (a.phone) h += '<div class="meta">📞 <a href="tel:' + esc(a.phone) + '">' + esc(a.phone) + "</a>" + (a.show_phone ? "" : " · не публікується, видно лише вам") + "</div>";
   h += '<div class="act">';
   if (pending) {
     if (d.owner) h += '<button class="btn" data-mod="approve" data-id="' + esc(a.id) + '">Схвалити</button><button class="btn bad" data-mod="reject" data-id="' + esc(a.id) + '">Відхилити</button>';
     if (a.mine || d.owner) h += '<button class="btn sec" data-edit="' + esc(a.id) + '">Редагувати</button><button class="btn bad" data-del="' + esc(a.id) + '">Видалити</button>';
   } else {
-    if (!a.mine && a.status === "open") h += inTg ? '<button class="btn" data-contact="' + esc(a.id) + '">Написати</button>' + (a.kind === "sell" && a.price ? '<button class="btn sec" data-offer="' + esc(a.id) + '">Поторгуватися</button>' : "") : '<a class="btn" href="' + esc(TG_LINK) + '">Написати в Telegram</a>';
+    if (!a.mine && a.status === "open") h += inTg ? (a.kind === "food" ? '<button class="btn" data-order="' + esc(a.id) + '">Замовити</button><button class="btn sec" data-contact="' + esc(a.id) + '">Написати</button>' : '<button class="btn" data-contact="' + esc(a.id) + '">Написати</button>') + (a.kind === "sell" && a.price ? '<button class="btn sec" data-offer="' + esc(a.id) + '">Поторгуватися</button>' : "") : '<a class="btn" href="' + esc(TG_LINK) + '">Написати в Telegram</a>';
     if (a.mine || d.owner) {
       h += '<button class="btn sec" data-sold="' + esc(a.id) + '">' + (a.status === "sold" ? "Повернути" : "Продано") + "</button>";
       h += '<button class="btn sec" data-edit="' + esc(a.id) + '">Редагувати</button><button class="btn bad" data-del="' + esc(a.id) + '">Видалити</button>';
@@ -183,27 +250,28 @@ function cardHtml(a, d, pending) {
 }
 
 function render() {
-  var d = S.data, h = '<div><h1>Оголошення на дачі</h1><p class="lead">Продам, куплю, віддам: від садівників для садівників.</p></div>';
+  var d = S.data, h = '<div><h1>Оголошення на дачі</h1><p class="lead">Продам, куплю, віддам, робота, їжа на дачі: від садівників для садівників.</p></div>';
   if (S.err && !d) h += '<div class="banner">' + esc(S.err) + ' <button class="link" id="retry">Спробувати ще раз</button></div>';
   if (d) {
     if (!inTg) h += '<div class="banner">Ви переглядаєте оголошення. Щоб написати продавцю, відкрийте <a href="' + esc(TG_LINK) + '">застосунок у Telegram</a>.</div>';
     else if (!d.can_add) h += '<div class="banner">Розмістити оголошення зараз не можна. За питаннями пишіть у коментарях під будь-якою розсилкою каналу «МОЯ ДАЧА Інформканал».</div>';
-    var cnt = { all: d.ads.length, sell: 0, buy: 0, free: 0 };
+    var cnt = { all: d.ads.length, sell: 0, buy: 0, free: 0, work: 0, food: 0, fav: favCount(d) };
     d.ads.forEach(function (a) { if (cnt[a.kind] !== undefined) cnt[a.kind]++; });
     h += '<div class="chips">';
-    [["all", "Всі"], ["sell", "Продам"], ["buy", "Куплю"], ["free", "Віддам"]].forEach(function (k) {
+    [["all", "Всі"], ["sell", "Продам"], ["buy", "Куплю"], ["free", "Віддам"], ["work", "Робота"], ["food", "Їжа на дачі"], ["fav", "♥ Улюблені"]].forEach(function (k) {
       h += '<button data-kind="' + k[0] + '" class="' + (S.kind === k[0] ? "on" : "") + '">' + k[1] + " " + cnt[k[0]] + "</button>";
     });
     h += "</div>";
     if (d.pending.length) { h += '<p class="grp">На перевірці (' + d.pending.length + ")</p>"; d.pending.forEach(function (a) { h += cardHtml(a, d, true); }); }
-    var list = d.ads.filter(function (a) { return S.kind === "all" || a.kind === S.kind; });
-    if (!list.length) h += '<div class="empty">Поки немає оголошень' + (S.kind === "all" ? "" : " у цій категорії") + ".</div>";
+    var list = d.ads.filter(function (a) { return S.kind === "all" || (S.kind === "fav" ? !!favs[a.id] : a.kind === S.kind); });
+    if (!list.length) h += '<div class="empty">' + (S.kind === "fav" ? "Тут з'являться оголошення, біля яких ви натиснули ♡." : "Поки немає оголошень" + (S.kind === "all" ? "" : " у цій категорії") + ".") + "</div>";
     list.forEach(function (a) { h += cardHtml(a, d, false); });
     h += '<p class="note">Оголошення розміщують самі садівники. Домовленості й розрахунки — між вами та продавцем. Контакти не публікуються: кнопка «Написати» надсилає їх вам у Telegram.</p>';
   }
-  h += '<p class="note ver" id="ver">Версія сторінки 1.2.0 (19.12.2026)</p>';
+  h += '<p class="note ver" id="ver">Версія сторінки 1.6.1 (20.12.2026)</p>';
   if (d && d.can_add && inTg) h += '<button class="btn fab" id="add">+ Додати</button>';
   root.innerHTML = h;
+  trackViews();
 }
 
 /* ---- перегляд фото ---- */
@@ -244,6 +312,88 @@ function contact(id, offer, done) {
     toast("Бот не може вам написати. Відкрийте бота, натисніть Start і спробуйте ще раз.");
     if (tg && tg.openTelegramLink) tg.openTelegramLink(BOT_LINK);
   });
+}
+
+function openOfferReply(oid) {
+  api({ action: "ad_offer_get", offer: oid }).then(function (r) {
+    if (!r.ok) { toast(offErr(r.error)); return; }
+    var o = r.offer, el = document.createElement("div");
+    el.className = "sheet";
+    document.body.appendChild(el);
+    function close() { if (el.parentNode) el.parentNode.removeChild(el); }
+    var who = o.role === "seller" ? "Покупець" : "Продавець";
+    var h = "<div><h1>Торг</h1><p class=\"lead\">«" + esc(o.title) + "»" + (o.ad_price ? " · в оголошенні: " + esc(o.ad_price) : "") + "</p>";
+    if (o.status === "open" && o.can_reply) {
+      h += "<p>" + esc(o.who || who) + " пропонує ціну: <b>" + esc(o.price) + "</b></p>" +
+        '<div class="act"><button class="btn" id="oAcc">Прийняти ' + esc(o.price) + '</button><button class="btn bad" id="oDec">Відмовити</button></div>' +
+        '<label>Або ваша ціна<input id="oPrice" inputmode="numeric" maxlength="9" placeholder="Напр.: 230"></label><div class="err" id="oErr"></div>' +
+        '<div class="act"><button class="btn sec" id="oCnt">Запропонувати свою ціну</button><button class="btn sec" id="oClose">Закрити</button></div>';
+    } else {
+      var msg = o.status === "accepted" ? "Домовились про ціну " + o.price + ". Контакти надіслано вам у Telegram." : o.status === "declined" ? "Пропозицію відхилено." :
+        o.status === "expired" ? "Пропозиція застаріла." : "Ціна " + o.price + ". Чекаємо на відповідь іншої сторони.";
+      h += "<p><b>" + esc(msg) + '</b></p><div class="err" id="oErr"></div><div class="act"><button class="btn sec" id="oClose">Закрити</button></div>';
+    }
+    el.innerHTML = h + "</div>";
+    function send(dec, price) {
+      if (S.busy) return;
+      S.busy = true;
+      var body = { action: "ad_offer_reply", offer: oid, decision: dec };
+      if (price) body.price = price;
+      api(body).then(function (x) {
+        S.busy = false;
+        if (!x.ok) { $("oErr").textContent = offErr(x.error); return; }
+        close();
+        toast(dec === "accept" ? "Готово. Контакт надіслано вам у Telegram." : dec === "decline" ? "Відхилено." : "Вашу ціну надіслано.");
+      });
+    }
+    el.onclick = function (e) {
+      var t = e.target;
+      if (t === el || t.id === "oClose") { close(); return; }
+      if (t.id === "oAcc") send("accept");
+      if (t.id === "oDec") send("decline");
+      if (t.id === "oCnt") {
+        var v = String($("oPrice").value || "").replace(/\s+/g, "");
+        if (!/^\d{1,9}$/.test(v) || Number(v) < 1) { $("oErr").textContent = "Введіть ціну цифрами."; return; }
+        send("counter", v);
+      }
+    };
+  });
+}
+
+function openOrder(a) {
+  var el = document.createElement("div");
+  el.className = "sheet";
+  document.body.appendChild(el);
+  function close() { if (el.parentNode) el.parentNode.removeChild(el); }
+  var mode = "pickup";
+  function draw() {
+    var h = "<div><h1>Замовити</h1><p class=\"lead\">«" + esc(a.title) + "»" + (a.price ? " · " + esc(a.price) : "") + "</p>";
+    if (a.delivery) h += '<div class="seg" style="grid-template-columns:1fr 1fr"><button data-m="pickup" class="' + (mode === "pickup" ? "on" : "") + '">Самовивіз</button><button data-m="delivery" class="' + (mode === "delivery" ? "on" : "") + '">Доставити</button></div>';
+    if (mode === "delivery") h += '<label>Лінія<input id="oLine" maxlength="12" placeholder="Напр.: 5"></label><label>Ділянка<input id="oPlot" maxlength="12" placeholder="Напр.: 12"></label>';
+    h += '<label>Коментар (необов\'язково)<input id="oNote" maxlength="120" placeholder="Скільки, на коли"></label><div class="err" id="oErr"></div>' +
+      '<div class="act"><button class="btn" id="oSend">Надіслати замовлення</button><button class="btn sec" id="oCancel">Скасувати</button></div>' +
+      '<p class="note">Продавець отримає замовлення від бота, а ви — його контакт. Оплату й деталі узгоджуйте в Telegram.</p></div>';
+    el.innerHTML = h;
+  }
+  function keep() { return { line: $("oLine") ? $("oLine").value : "", plot: $("oPlot") ? $("oPlot").value : "", note: $("oNote") ? $("oNote").value : "" }; }
+  draw();
+  el.onclick = function (e) {
+    var t = e.target;
+    if (t === el || t.id === "oCancel") { close(); return; }
+    if (t.getAttribute && t.getAttribute("data-m")) { var k = keep(); mode = t.getAttribute("data-m"); draw(); if ($("oNote")) $("oNote").value = k.note; return; }
+    if (t.id === "oSend") {
+      var v = keep();
+      if (mode === "delivery" && (!v.line.trim() || !v.plot.trim())) { $("oErr").textContent = "Вкажіть лінію й номер ділянки."; return; }
+      if (S.busy) return;
+      S.busy = true;
+      api({ action: "ad_order", id: a.id, delivery: mode === "delivery", line: v.line, plot: v.plot, note: v.note }).then(function (r) {
+        S.busy = false;
+        if (!r.ok) { $("oErr").textContent = orderErr(r.error); return; }
+        close();
+        toast("Замовлення надіслано. Контакт продавця — у вашому чаті з ботом.");
+      });
+    }
+  };
 }
 
 function openOffer(a) {
@@ -336,17 +486,24 @@ function uploadAll(items, onStep) {
 /* ---- форма додавання / правки ---- */
 function openForm(ad) {
   var d = S.data, max = (d.cfg && d.cfg.max_photos) || 4;
-  var F = { id: ad ? ad.id : "", kind: ad ? ad.kind : "sell", photos: (ad ? ad.photos : []).map(function (u) { return { url: u, prev: u }; }) };
+  var F = { id: ad ? ad.id : "", phoneEdit: false, delivery: ad ? !!ad.delivery : false, show: ad ? !!ad.show_phone : false, kind: ad ? ad.kind : "sell", photos: (ad ? ad.photos : []).map(function (u) { return { url: u, prev: u }; }) };
   var el = document.createElement("div");
   el.className = "sheet";
   document.body.appendChild(el);
   function close() { if (el.parentNode) el.parentNode.removeChild(el); }
   function draw() {
     var h = "<div><h1>" + (ad ? "Редагувати оголошення" : "Нове оголошення") + "</h1>";
-    h += '<div class="seg">' + ["sell", "buy", "free"].map(function (k) { return '<button data-k="' + k + '" class="' + (F.kind === k ? "on" : "") + '">' + KINDS[k] + "</button>"; }).join("") + "</div>";
-    h += '<label>Що саме<input id="fTitle" maxlength="80" value="' + esc(ad ? ad.title : "") + '" placeholder="Напр.: Бочка 200 л"></label>';
-    if (F.kind !== "free") h += '<label>Ціна<input id="fPrice" maxlength="20" value="' + esc(ad ? ad.price : "") + '" placeholder="Напр.: 500 грн або договірна"></label>';
-    h += '<label>Опис<textarea id="fDescr" maxlength="600" placeholder="Стан, розмір, де забрати">' + esc(ad ? ad.descr : "") + "</textarea></label>";
+    h += '<div class="seg">' + ["sell", "buy", "free", "work", "food"].map(function (k) { return '<button data-k="' + k + '" class="' + (F.kind === k ? "on" : "") + '">' + KINDS[k] + "</button>"; }).join("") + "</div>";
+    var work = F.kind === "work", food = F.kind === "food";
+    h += '<label>' + (work ? "Яка робота" : food ? "Що пропонуєте" : "Що саме") + '<input id="fTitle" maxlength="80" value="' + esc(ad ? ad.title : "") + '" placeholder="' + (work ? "Напр.: Шукаю будівельників на фундамент" : food ? "Напр.: Пиріжки з капустою, 10 шт" : "Напр.: Бочка 200 л") + '"></label>';
+    if (work) h += '<div class="note">Напишіть, чи шукаєте майстра, чи пропонуєте свої послуги, і яку саме роботу.</div>';
+    if (F.kind !== "free") h += '<label>' + (work ? "Оплата" : "Ціна") + '<input id="fPrice" maxlength="20" value="' + esc(ad ? ad.price : "") + '" placeholder="' + (work ? "Напр.: від 800 грн/день або договірна" : "Напр.: 500 грн або договірна") + '"></label>';
+    h += '<label>Опис<textarea id="fDescr" maxlength="600" placeholder="' + (work ? "Обсяг, терміни, де саме, досвід" : food ? "Склад, скільки є, коли готово" : "Стан, розмір, де забрати") + '">' + esc(ad ? ad.descr : "") + "</textarea></label>";
+    var known = (ad && ad.phone) || d.my_phone || "";
+    if (known && !F.phoneEdit) h += '<div class="note">Ваш телефон: <b>' + esc(known) + '</b> · <button class="link" id="fPhoneEdit">змінити</button></div>';
+    else h += '<label>Телефон<input id="fPhone" type="tel" inputmode="tel" maxlength="20" placeholder="+380671234567"></label>';
+    if (food) h += '<label class="chk"><input type="checkbox" id="fDeliv"' + (F.delivery ? " checked" : "") + '><span>Є доставка по ділянках<br><span class="note">Покупець вкаже лінію та ділянку, і ви побачите адресу в замовленні.</span></span></label>';
+    h += '<label class="chk"><input type="checkbox" id="fShow"' + (F.show ? " checked" : "") + '><span>Публікувати мій номер телефону в оголошенні<br><span class="note">Бачать лише підписники каналу. Адміністратор бачить номер завжди.</span></span></label>';
     h += '<div><div class="note" style="margin-bottom:6px">Фото (до ' + max + ')' + (d.upload ? "" : ". Завантаження фото поки не налаштоване.") + '</div><div class="thumbs">';
     F.photos.forEach(function (p, i) { h += '<div class="thumb"><img src="' + esc(p.prev) + '" alt=""><button data-rm="' + i + '" aria-label="Прибрати">✕</button></div>'; });
     if (d.upload && F.photos.length < max) h += '<label class="thumb" style="display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:1.6rem;cursor:pointer">+<input id="fFile" type="file" accept="image/*" multiple style="display:none"></label>';
@@ -356,15 +513,16 @@ function openForm(ad) {
     var keep = { t: $("fTitle").value, p: $("fPrice") ? $("fPrice").value : "", d: $("fDescr").value };
     void keep;
   }
-  function vals() { return { title: $("fTitle").value, price: $("fPrice") ? $("fPrice").value : "", descr: $("fDescr").value }; }
-  var saved = { title: ad ? ad.title : "", price: ad ? ad.price : "", descr: ad ? ad.descr : "" };
-  function redraw() { saved = vals(); draw(); $("fTitle").value = saved.title; if ($("fPrice")) $("fPrice").value = saved.price; $("fDescr").value = saved.descr; }
+  function vals() { return { title: $("fTitle").value, price: $("fPrice") ? $("fPrice").value : "", descr: $("fDescr").value, phone: $("fPhone") ? $("fPhone").value : "", show: $("fShow").checked, delivery: $("fDeliv") ? $("fDeliv").checked : false }; }
+  var saved = { title: ad ? ad.title : "", price: ad ? ad.price : "", descr: ad ? ad.descr : "", phone: "", show: F.show, delivery: F.delivery };
+  function redraw() { saved = vals(); F.show = saved.show; F.delivery = saved.delivery; draw(); $("fTitle").value = saved.title; if ($("fPrice")) $("fPrice").value = saved.price; $("fDescr").value = saved.descr; if ($("fPhone")) $("fPhone").value = saved.phone; }
   draw();
   el.onclick = function (e) {
     var t = e.target;
     if (t === el || t.id === "fCancel") { close(); return; }
     if (t.getAttribute && t.getAttribute("data-k")) { F.kind = t.getAttribute("data-k"); redraw(); return; }
     if (t.getAttribute && t.getAttribute("data-rm") !== null) { F.photos.splice(Number(t.getAttribute("data-rm")), 1); redraw(); return; }
+    if (t.id === "fPhoneEdit") { F.phoneEdit = true; redraw(); return; }
     if (t.id === "fSave") save();
   };
   el.addEventListener("change", function (e) {
@@ -378,9 +536,12 @@ function openForm(ad) {
   function save() {
     var v = vals(), btn = $("fSave");
     if (v.title.trim().length < 3) { $("fErr").textContent = errText("bad_title"); return; }
+    var known = (ad && ad.phone) || d.my_phone || "";
+    if (!v.phone.trim() && !known && !d.owner) { $("fErr").textContent = errText("bad_phone"); return; }
     btn.disabled = true; $("fErr").textContent = "";
     uploadAll(F.photos, function (i, n) { $("fErr").textContent = "Завантажую фото " + i + " з " + n + "…"; }).then(function (urls) {
-      var body = { action: ad ? "ad_edit" : "ad_add", kind: F.kind, title: v.title, price: F.kind === "free" ? "" : v.price, descr: v.descr, photos: urls };
+      var body = { action: ad ? "ad_edit" : "ad_add", kind: F.kind, title: v.title, price: F.kind === "free" ? "" : v.price, descr: v.descr, photos: urls, show_phone: v.show, delivery: F.kind === "food" && v.delivery };
+      if (v.phone.trim()) body.phone = v.phone.trim();
       if (ad) body.id = ad.id;
       return api(body);
     }).then(function (r) {
@@ -394,7 +555,7 @@ function openForm(ad) {
 
 /* ---- події ---- */
 root.addEventListener("click", function (e) {
-  var t = e.target, el = t.closest ? t.closest("[data-kind],[data-view],[data-contact],[data-offer],[data-sold],[data-edit],[data-del],[data-mod],[data-more],#add,#retry") : null;
+  var t = e.target, el = t.closest ? t.closest("[data-kind],[data-view],[data-fav],[data-contact],[data-order],[data-offer],[data-sold],[data-edit],[data-del],[data-mod],[data-more],#add,#retry") : null;
   if (!el) return;
   var all = S.data ? S.data.ads.concat(S.data.pending) : [];
   function byId(id) { return all.filter(function (x) { return x.id === id; })[0]; }
@@ -402,7 +563,17 @@ root.addEventListener("click", function (e) {
   if (el.id === "add") { openForm(null); return; }
   if (el.hasAttribute("data-kind")) { S.kind = el.getAttribute("data-kind"); render(); return; }
   if (el.hasAttribute("data-view")) { openViewer(el.getAttribute("data-view")); return; }
+  if (el.hasAttribute("data-fav")) {
+    var fid = el.getAttribute("data-fav");
+    if (favs[fid]) delete favs[fid]; else favs[fid] = 1;
+    favSave();
+    if (S.kind === "fav") { render(); return; }
+    el.classList.toggle("on", !!favs[fid]); el.textContent = favs[fid] ? "♥" : "♡";
+    var chip = root.querySelector('[data-kind="fav"]'); if (chip) chip.textContent = "♥ Улюблені " + favCount(S.data);
+    return;
+  }
   if (el.hasAttribute("data-contact")) { contact(el.getAttribute("data-contact")); return; }
+  if (el.hasAttribute("data-order")) { var oo = byId(el.getAttribute("data-order")); if (oo) openOrder(oo); return; }
   if (el.hasAttribute("data-offer")) { var oa = byId(el.getAttribute("data-offer")); if (oa) openOffer(oa); return; }
   if (el.hasAttribute("data-sold")) { act({ action: "ad_sold", id: el.getAttribute("data-sold") }); return; }
   if (el.hasAttribute("data-edit")) { var a = byId(el.getAttribute("data-edit")); if (a) openForm(a); return; }
@@ -410,6 +581,16 @@ root.addEventListener("click", function (e) {
   if (el.hasAttribute("data-mod")) { act({ action: "ad_moderate", id: el.getAttribute("data-id"), decision: el.getAttribute("data-mod") }, el.getAttribute("data-mod") === "approve" ? "Опубліковано." : "Відхилено."); return; }
   if (el.hasAttribute("data-more")) { el.classList.toggle("open"); }
 });
+
+/* ---- ярлик на головний екран (Telegram 8.0+): кнопка вгорі, зникає, коли ярлик уже додано ---- */
+(function () {
+  var b = document.getElementById("home");
+  if (!b || !tg || !inTg || typeof tg.addToHomeScreen !== "function" || typeof tg.checkHomeScreenStatus !== "function") return;
+  function apply(st) { if (st === "missed" || st === "unknown") b.classList.add("show"); else b.classList.remove("show"); }
+  try { tg.checkHomeScreenStatus(apply); } catch (e) { /* старий Telegram — кнопки не буде */ }
+  try { tg.onEvent("homeScreenAdded", function () { b.classList.remove("show"); }); } catch (e) { /* без подій */ }
+  b.addEventListener("click", function () { try { tg.addToHomeScreen(); } catch (e) { /* не вдалося */ } });
+})();
 
 /* ---- ручне перемикання теми (☀️/🌙): без вибору — тема Telegram, вибір запам'ятовується на цьому пристрої ---- */
 (function () {
