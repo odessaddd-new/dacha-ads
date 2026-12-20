@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Оголошення на дачі — «продам, куплю, віддам» від садівників для садівників (мініаплікація Telegram, GitHub Pages).
-  ВЕРСІЯ СТОРІНКИ: 1.6.2 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
+  ВЕРСІЯ СТОРІНКИ: 1.6.4 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
   Змінюючи файл, піднімайте версію в ТРЬОХ місцях: цей рядок, текст внизу сторінки (id="ver") і const PAGE_VERSION.
   Історія: 1.6.0 — лічильник переглядів 👁 і обране ♡/♥ (зелене серце, фільтр «Улюблені»).
   1.5.0 — розділ «Їжа на дачі» із замовленням і доставкою по ділянках (лінія + ділянка).
@@ -117,7 +117,7 @@
 var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
 var TG_LINK = "https://t.me/weafher_daha_bot/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
 var BOT_LINK = "https://t.me/weafher_daha_bot";
-var PAGE_VERSION = "1.6.2 (20.12.2026)";
+var PAGE_VERSION = "1.6.4 (20.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
@@ -268,7 +268,7 @@ function render() {
     list.forEach(function (a) { h += cardHtml(a, d, false); });
     h += '<p class="note">Оголошення розміщують самі садівники. Домовленості й розрахунки — між вами та продавцем. Контакти не публікуються: кнопка «Написати» надсилає їх вам у Telegram.</p>';
   }
-  h += '<p class="note ver" id="ver">Версія сторінки 1.6.2 (20.12.2026)</p>';
+  h += '<p class="note ver" id="ver">Версія сторінки 1.6.4 (20.12.2026)' + (window.HOME_STATUS ? " · ярлик: " + window.HOME_STATUS : "") + "</p>";
   if (d && d.can_add && inTg) h += '<button class="btn fab" id="add">+ Додати</button>';
   root.innerHTML = h;
   trackViews();
@@ -503,7 +503,7 @@ function openForm(ad) {
     if (known && !F.phoneEdit) h += '<div class="note">Ваш телефон: <b>' + esc(known) + '</b> · <button class="link" id="fPhoneEdit">змінити</button></div>';
     else h += '<label>Телефон<input id="fPhone" type="tel" inputmode="tel" maxlength="20" placeholder="+380671234567"></label>';
     if (food) h += '<label class="chk"><input type="checkbox" id="fDeliv"' + (F.delivery ? " checked" : "") + '><span>Є доставка по ділянках<br><span class="note">Покупець вкаже лінію та ділянку, і ви побачите адресу в замовленні.</span></span></label>';
-    h += '<label class="chk"><input type="checkbox" id="fShow"' + (F.show ? " checked" : "") + '><span>Публікувати мій номер телефону в оголошенні<br><span class="note">Бачать лише підписники каналу. Адміністратор бачить номер завжди.</span></span></label>';
+    h += '<label class="chk"><input type="checkbox" id="fShow"' + (F.show ? " checked" : "") + '><span>Публікувати мій номер телефону в оголошенні<br><span class="note">Бачать лише підписники каналу.</span></span></label>';
     h += '<div><div class="note" style="margin-bottom:6px">Фото (до ' + max + ')' + (d.upload ? "" : ". Завантаження фото поки не налаштоване.") + '</div><div class="thumbs">';
     F.photos.forEach(function (p, i) { h += '<div class="thumb"><img src="' + esc(p.prev) + '" alt=""><button data-rm="' + i + '" aria-label="Прибрати">✕</button></div>'; });
     if (d.upload && F.photos.length < max) h += '<label class="thumb" style="display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:1.6rem;cursor:pointer">+<input id="fFile" type="file" accept="image/*" multiple style="display:none"></label>';
@@ -589,7 +589,11 @@ root.addEventListener("click", function (e) {
   var status = "unknown";
   var can = typeof tg.addToHomeScreen === "function";
   b.classList.add("show");
-  function apply(st) { status = st || "unknown"; if (st === "added") b.classList.remove("show"); else b.classList.add("show"); }
+  function apply(st) {
+    status = st || "unknown"; window.HOME_STATUS = status;   // показується внизу сторінки: допомагає зрозуміти, що саме відповів Telegram
+    var v = document.getElementById("ver"); if (v) v.textContent = v.textContent.replace(/ · ярлик:.*$/, "") + " · ярлик: " + status;
+  }
+  if (typeof tg.checkHomeScreenStatus !== "function") window.HOME_STATUS = "немає API";
   if (typeof tg.checkHomeScreenStatus === "function") { try { tg.checkHomeScreenStatus(apply); } catch (e) { /* старий Telegram */ } }
   try { tg.onEvent("homeScreenAdded", function () { b.classList.remove("show"); }); } catch (e) { /* без подій */ }
   b.addEventListener("click", function () {
