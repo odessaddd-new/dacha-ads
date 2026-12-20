@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Оголошення на дачі — «продам, куплю, віддам» від садівників для садівників (мініаплікація Telegram, GitHub Pages).
-  ВЕРСІЯ СТОРІНКИ: 1.6.1 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
+  ВЕРСІЯ СТОРІНКИ: 1.6.2 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
   Змінюючи файл, піднімайте версію в ТРЬОХ місцях: цей рядок, текст внизу сторінки (id="ver") і const PAGE_VERSION.
   Історія: 1.6.0 — лічильник переглядів 👁 і обране ♡/♥ (зелене серце, фільтр «Улюблені»).
   1.5.0 — розділ «Їжа на дачі» із замовленням і доставкою по ділянках (лінія + ділянка).
@@ -117,7 +117,7 @@
 var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
 var TG_LINK = "https://t.me/weafher_daha_bot/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
 var BOT_LINK = "https://t.me/weafher_daha_bot";
-var PAGE_VERSION = "1.6.1 (20.12.2026)";
+var PAGE_VERSION = "1.6.2 (20.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
@@ -268,7 +268,7 @@ function render() {
     list.forEach(function (a) { h += cardHtml(a, d, false); });
     h += '<p class="note">Оголошення розміщують самі садівники. Домовленості й розрахунки — між вами та продавцем. Контакти не публікуються: кнопка «Написати» надсилає їх вам у Telegram.</p>';
   }
-  h += '<p class="note ver" id="ver">Версія сторінки 1.6.1 (20.12.2026)</p>';
+  h += '<p class="note ver" id="ver">Версія сторінки 1.6.2 (20.12.2026)</p>';
   if (d && d.can_add && inTg) h += '<button class="btn fab" id="add">+ Додати</button>';
   root.innerHTML = h;
   trackViews();
@@ -582,14 +582,20 @@ root.addEventListener("click", function (e) {
   if (el.hasAttribute("data-more")) { el.classList.toggle("open"); }
 });
 
-/* ---- ярлик на головний екран (Telegram 8.0+): кнопка вгорі, зникає, коли ярлик уже додано ---- */
+/* ---- ярлик на головний екран (Telegram 8.0+): кнопка вгорі видна завжди, поки ярлика немає; якщо Telegram цього не вміє — підказка, де шукати в меню ---- */
 (function () {
   var b = document.getElementById("home");
-  if (!b || !tg || !inTg || typeof tg.addToHomeScreen !== "function" || typeof tg.checkHomeScreenStatus !== "function") return;
-  function apply(st) { if (st === "missed" || st === "unknown") b.classList.add("show"); else b.classList.remove("show"); }
-  try { tg.checkHomeScreenStatus(apply); } catch (e) { /* старий Telegram — кнопки не буде */ }
+  if (!b || !tg || !inTg) return;
+  var status = "unknown";
+  var can = typeof tg.addToHomeScreen === "function";
+  b.classList.add("show");
+  function apply(st) { status = st || "unknown"; if (st === "added") b.classList.remove("show"); else b.classList.add("show"); }
+  if (typeof tg.checkHomeScreenStatus === "function") { try { tg.checkHomeScreenStatus(apply); } catch (e) { /* старий Telegram */ } }
   try { tg.onEvent("homeScreenAdded", function () { b.classList.remove("show"); }); } catch (e) { /* без подій */ }
-  b.addEventListener("click", function () { try { tg.addToHomeScreen(); } catch (e) { /* не вдалося */ } });
+  b.addEventListener("click", function () {
+    if (can && status !== "unsupported") { try { tg.addToHomeScreen(); return; } catch (e) { /* пробуємо підказку нижче */ } }
+    toast("Telegram на цьому телефоні сам не додає ярлик. Натисніть ⋮ угорі справа → «Додати на головний екран» (якщо такого пункту немає — оновіть Telegram).");
+  });
 })();
 
 /* ---- ручне перемикання теми (☀️/🌙): без вибору — тема Telegram, вибір запам'ятовується на цьому пристрої ---- */
