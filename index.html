@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Оголошення на дачі — «продам, куплю, віддам» від садівників для садівників (мініаплікація Telegram, GitHub Pages).
-  ВЕРСІЯ СТОРІНКИ: 1.6.4 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
+  ВЕРСІЯ СТОРІНКИ: 1.7.0 (20.12.2026) — показується внизу сторінки («Версія сторінки …»).
   Змінюючи файл, піднімайте версію в ТРЬОХ місцях: цей рядок, текст внизу сторінки (id="ver") і const PAGE_VERSION.
   Історія: 1.6.0 — лічильник переглядів 👁 і обране ♡/♥ (зелене серце, фільтр «Улюблені»).
   1.5.0 — розділ «Їжа на дачі» із замовленням і доставкою по ділянках (лінія + ділянка).
@@ -45,6 +45,7 @@
   button { font:inherit; cursor:pointer; }
   #home { position:fixed; top:max(12px, env(safe-area-inset-top,0px)); left:max(14px, env(safe-area-inset-left,0px)); z-index:6; display:none; border:1px solid var(--line); background:var(--surface); color:var(--fg); height:38px; border-radius:19px; font-size:13px; padding:0 14px; }
   #home.show { display:block; }
+  html.hs #app { padding-top:62px; }   /* місце під кнопку, щоб не накривала заголовок */
   #theme { position:fixed; top:max(12px, env(safe-area-inset-top,0px)); right:max(14px, env(safe-area-inset-right,0px)); z-index:6; border:1px solid var(--line); background:var(--surface); color:var(--fg); width:38px; height:38px; border-radius:50%; font-size:18px; line-height:1; padding:0; }
   #root > div:first-child { padding-right:46px; }
   .banner { background:var(--chip); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:.92rem; }
@@ -115,9 +116,10 @@
 <script>
 "use strict";
 var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
-var TG_LINK = "https://t.me/weafher_daha_bot/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
-var BOT_LINK = "https://t.me/weafher_daha_bot";
-var PAGE_VERSION = "1.6.4 (20.12.2026)";
+var ADS_BOT = "weafher_daha_bot";   // ім'я бота (без @), якому належить ЦЯ міні-аплікація; після створення окремого бота «Оголошень» замініть тут (і в ADS_APP_URL у налаштуваннях Apps Script)
+var TG_LINK = "https://t.me/" + ADS_BOT + "/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
+var BOT_LINK = "https://t.me/" + ADS_BOT;
+var PAGE_VERSION = "1.7.0 (20.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
@@ -268,7 +270,7 @@ function render() {
     list.forEach(function (a) { h += cardHtml(a, d, false); });
     h += '<p class="note">Оголошення розміщують самі садівники. Домовленості й розрахунки — між вами та продавцем. Контакти не публікуються: кнопка «Написати» надсилає їх вам у Telegram.</p>';
   }
-  h += '<p class="note ver" id="ver">Версія сторінки 1.6.4 (20.12.2026)' + (window.HOME_STATUS ? " · ярлик: " + window.HOME_STATUS : "") + "</p>";
+  h += '<p class="note ver" id="ver">Версія сторінки 1.7.0 (20.12.2026)' + "</p>";
   if (d && d.can_add && inTg) h += '<button class="btn fab" id="add">+ Додати</button>';
   root.innerHTML = h;
   trackViews();
@@ -582,23 +584,18 @@ root.addEventListener("click", function (e) {
   if (el.hasAttribute("data-more")) { el.classList.toggle("open"); }
 });
 
-/* ---- ярлик на головний екран (Telegram 8.0+): кнопка вгорі видна завжди, поки ярлика немає; якщо Telegram цього не вміє — підказка, де шукати в меню ---- */
+/* ---- ярлик на головний екран (Telegram 8.0+): ярлик відкриває ГОЛОВНУ міні-аплікацію бота — тому працює, коли «Оголошення» налаштовані як головна міні-аплікація свого бота ---- */
 (function () {
   var b = document.getElementById("home");
-  if (!b || !tg || !inTg) return;
+  if (!b || !tg || !inTg || typeof tg.addToHomeScreen !== "function") return;
   var status = "unknown";
-  var can = typeof tg.addToHomeScreen === "function";
-  b.classList.add("show");
-  function apply(st) {
-    status = st || "unknown"; window.HOME_STATUS = status;   // показується внизу сторінки: допомагає зрозуміти, що саме відповів Telegram
-    var v = document.getElementById("ver"); if (v) v.textContent = v.textContent.replace(/ · ярлик:.*$/, "") + " · ярлик: " + status;
-  }
-  if (typeof tg.checkHomeScreenStatus !== "function") window.HOME_STATUS = "немає API";
-  if (typeof tg.checkHomeScreenStatus === "function") { try { tg.checkHomeScreenStatus(apply); } catch (e) { /* старий Telegram */ } }
-  try { tg.onEvent("homeScreenAdded", function () { b.classList.remove("show"); }); } catch (e) { /* без подій */ }
+  function show(on) { b.classList.toggle("show", on); document.documentElement.classList.toggle("hs", on); }
+  show(true);
+  if (typeof tg.checkHomeScreenStatus === "function") { try { tg.checkHomeScreenStatus(function (st) { status = st || "unknown"; show(status !== "added"); }); } catch (e) { /* старий Telegram */ } }
+  try { tg.onEvent("homeScreenAdded", function () { show(false); }); } catch (e) { /* без подій */ }
   b.addEventListener("click", function () {
-    if (can && status !== "unsupported") { try { tg.addToHomeScreen(); return; } catch (e) { /* пробуємо підказку нижче */ } }
-    toast("Telegram на цьому телефоні сам не додає ярлик. Натисніть ⋮ угорі справа → «Додати на головний екран» (якщо такого пункту немає — оновіть Telegram).");
+    if (status === "unsupported") { toast("Цей Telegram не вміє додавати ярлик. Спробуйте: ⋮ угорі → «Додати на головний екран», або оновіть Telegram."); return; }
+    try { tg.addToHomeScreen(); } catch (e) { toast("Не вдалося додати ярлик. Спробуйте: ⋮ угорі → «Додати на головний екран»."); }
   });
 })();
 
