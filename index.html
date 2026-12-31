@@ -116,10 +116,10 @@
 <script>
 "use strict";
 var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
-var ADS_BOT = "weafher_daha_bot";   // ім'я бота (без @), якому належить ЦЯ міні-аплікація; після створення окремого бота «Оголошень» замініть тут (і в ADS_APP_URL у налаштуваннях Apps Script)
+var ADS_BOT = "moya_dacha_ads_bot";   // ім'я бота (без @), якому належить ЦЯ міні-аплікація (окремий бот «Оголошень»; те саме ім'я — в ADS_APP_URL у налаштуваннях Apps Script)
 var TG_LINK = "https://t.me/" + ADS_BOT + "/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
 var BOT_LINK = "https://t.me/" + ADS_BOT;
-var PAGE_VERSION = "1.7.0 (20.12.2026)";
+var PAGE_VERSION = "1.7.1 (31.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
