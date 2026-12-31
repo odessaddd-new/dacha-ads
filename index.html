@@ -119,7 +119,7 @@ var API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc
 var ADS_BOT = "moya_dacha_ads_bot";   // ім'я бота (без @), якому належить ЦЯ міні-аплікація (окремий бот «Оголошень»; те саме ім'я — в ADS_APP_URL у налаштуваннях Apps Script)
 var TG_LINK = "https://t.me/" + ADS_BOT + "/Ads";   // пряме посилання на застосунок у Telegram (створюється в BotFather командою /newapp, коротка назва Ads)
 var BOT_LINK = "https://t.me/" + ADS_BOT;
-var PAGE_VERSION = "1.7.1 (31.12.2026)";
+var PAGE_VERSION = "1.7.2 (31.12.2026)";
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 var inTg = !!(tg && tg.initData);
@@ -252,7 +252,7 @@ function cardHtml(a, d, pending) {
 }
 
 function render() {
-  var d = S.data, h = '<div><h1>Оголошення на дачі</h1><p class="lead">Продам, куплю, віддам, робота, їжа на дачі: від садівників для садівників.</p></div>';
+  var d = S.data, h = '<div>' + (inTg ? '' : '<h1>Оголошення на дачі</h1>') + '<p class="lead">Продам, куплю, віддам, робота, їжа на дачі: від садівників для садівників.</p></div>';
   if (S.err && !d) h += '<div class="banner">' + esc(S.err) + ' <button class="link" id="retry">Спробувати ще раз</button></div>';
   if (d) {
     if (!inTg) h += '<div class="banner">Ви переглядаєте оголошення. Щоб написати продавцю, відкрийте <a href="' + esc(TG_LINK) + '">застосунок у Telegram</a>.</div>';
